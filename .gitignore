@@ -1,0 +1,31 @@
+# Secrets / local config (keep .env.example committed)
+.env
+.env.*
+!.env.example
+
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Python caches / environments
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+env/
+*.egg-info/
+build/
+dist/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Host-only files: never upload to GitHub or Docker
+install_part*.py
+getkey.py
+checkkey.py

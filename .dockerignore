@@ -1,0 +1,18 @@
+# Keep secrets, local data and host-only files out of the Docker build context.
+.env
+.env.*
+!.env.example
+*.db
+*.sqlite
+*.sqlite3
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+.git/
+.idea/
+.vscode/
+install_part*.py
+checkkey.py
+getkey.py

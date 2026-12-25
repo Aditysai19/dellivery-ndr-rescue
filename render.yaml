@@ -1,0 +1,46 @@
+# Render Blueprint for Dellivery NDR Rescue.
+# STATUS: starting point only - NOT deployed or tested against Render yet (TODO).
+# Check Render's current free-plan limits/regions in the dashboard before using.
+#
+# Entries with `sync: false` are prompted for in the Render dashboard and kept
+# out of this repository. Never put their values in this file. See DEPLOY.md.
+services:
+  - type: web
+    name: dellivery-ndr-rescue
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    # Render injects PORT; the Dockerfile CMD uses the same uvicorn command for local runs.
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    autoDeploy: true
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      # Values for the following entries are entered only in the Render dashboard.
+      # They are intentionally not stored in this repository.
+      - key: ENABLE_EVAL_HOOKS
+        sync: false
+      - key: OPS_USERNAME
+        sync: false
+      - key: OPS_PASSWORD
+        sync: false
+      - key: SESSION_SECRET
+        sync: false
+      - key: TMS_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: LLM_PROVIDER
+        value: auto
+      - key: LLM_MODEL
+        value: gemini-3.5-flash-lite
+      - key: BACKGROUND_WORKER_ENABLED
+        value: "true"
+      - key: TMS_POLL_ENABLED
+        value: "true"
+      - key: AUTO_START_CONVERSATIONS
+        value: "true"
