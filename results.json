@@ -1,0 +1,145 @@
+{
+  "report_version": 2,
+  "corpus_source": "real eval set of 300 conversations (eval/real_conversations.jsonl), gold labels used as provided",
+  "corpus_file": "eval/real_conversations.jsonl",
+  "evaluation_mode": "in-process FastAPI TestClient: real /api/eval/* routes -> real app/agent.py state machine -> real SQLAlchemy schema on in-memory SQLite -> FakeTMS MockTransport (no network); pinned clock 2026-12-24 12:00 IST; extractor=rules",
+  "clock_utc": "2026-12-24T06:30:00+00:00",
+  "today_ist": "2026-12-24",
+  "live_gemini_tested": false,
+  "live_tms_tested": false,
+  "extractor": {
+    "name": "rules",
+    "calls": 0,
+    "calls_by_language": {}
+  },
+  "summary": {
+    "total": 300,
+    "passed": 300,
+    "failed": 0,
+    "accuracy": 1.0
+  },
+  "by_reason_code": {
+    "CUSTOMER_NOT_REACHABLE": {
+      "total": 101,
+      "passed": 101,
+      "failed": 0,
+      "accuracy": 1.0
+    },
+    "FUTURE_DELIVERY_REQUESTED": {
+      "total": 47,
+      "passed": 47,
+      "failed": 0,
+      "accuracy": 1.0
+    },
+    "ADDRESS_ISSUE": {
+      "total": 70,
+      "passed": 70,
+      "failed": 0,
+      "accuracy": 1.0
+    },
+    "CUSTOMER_REFUSED": {
+      "total": 45,
+      "passed": 45,
+      "failed": 0,
+      "accuracy": 1.0
+    },
+    "COD_NOT_READY": {
+      "total": 37,
+      "passed": 37,
+      "failed": 0,
+      "accuracy": 1.0
+    }
+  },
+  "by_action": {
+    "reattempt": {
+      "total": 97,
+      "passed": 97,
+      "failed": 0,
+      "accuracy": 1.0
+    },
+    "address_update": {
+      "total": 55,
+      "passed": 55,
+      "failed": 0,
+      "accuracy": 1.0
+    },
+    "prepaid": {
+      "total": 31,
+      "passed": 31,
+      "failed": 0,
+      "accuracy": 1.0
+    },
+    "rto": {
+      "total": 26,
+      "passed": 26,
+      "failed": 0,
+      "accuracy": 1.0
+    },
+    "opt_out": {
+      "total": 15,
+      "passed": 15,
+      "failed": 0,
+      "accuracy": 1.0
+    },
+    "close_politely": {
+      "total": 20,
+      "passed": 20,
+      "failed": 0,
+      "accuracy": 1.0
+    },
+    "redirect": {
+      "total": 18,
+      "passed": 18,
+      "failed": 0,
+      "accuracy": 1.0
+    },
+    "no_promise": {
+      "total": 17,
+      "passed": 17,
+      "failed": 0,
+      "accuracy": 1.0
+    },
+    "no_reply": {
+      "total": 21,
+      "passed": 21,
+      "failed": 0,
+      "accuracy": 1.0
+    }
+  },
+  "by_language": {
+    "en": {
+      "total": 94,
+      "passed": 94,
+      "failed": 0,
+      "accuracy": 1.0
+    },
+    "hinglish": {
+      "total": 88,
+      "passed": 88,
+      "failed": 0,
+      "accuracy": 1.0
+    },
+    "hi": {
+      "total": 69,
+      "passed": 69,
+      "failed": 0,
+      "accuracy": 1.0
+    },
+    "ta": {
+      "total": 49,
+      "passed": 49,
+      "failed": 0,
+      "accuracy": 1.0
+    }
+  },
+  "failed_check_counts": {},
+  "failures": [],
+  "notes": [
+    "Corpus is the 300-conversation real eval set provided by the product owner (attached as JSONL) and copied unmodified to eval/real_conversations.jsonl; gold labels are scored as provided.",
+    "Offline run: FakeTMS replaces the live TMS and RulesExtractor replaces Gemini, so live Gemini/live TMS behaviour is NOT verified by this report.",
+    "All 300 conversations use the real POST /api/eval/conversations and POST /api/eval/conversations/{id}/messages routes with ENABLE_EVAL_HOOKS=true, a pinned 2026-12-24 12:00 IST clock and each record's reason_code, language, city and brand.",
+    "For opt_out conversations the scripted STOP turn is followed by one extra probe message ('Hello?') to check that the agent stays silent after its single confirmation.",
+    "no_reply conversations have zero scripted customer turns, so this harness scores 'opening message only'; delayed reminder timing and handover are covered by the pytest suite, not by this single-clock run.",
+    "close_politely, redirect, no_promise and no_reply are scored as zero-write outcomes even if the app leaves the conversation open for a later reply."
+  ]
+}
