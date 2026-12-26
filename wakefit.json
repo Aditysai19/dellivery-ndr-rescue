@@ -1,0 +1,8 @@
+{
+  "brand": "Wakefit",
+  "display_name": "Wakefit",
+  "default_language": "en",
+  "support_label": "Wakefit app or customer care",
+  "support_url": null,
+  "notes": "Pilot brand. All four conversation languages stay enabled; customer-facing wording is code-owned and never written by the LLM."
+}

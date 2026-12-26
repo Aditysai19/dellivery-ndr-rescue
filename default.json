@@ -1,0 +1,8 @@
+{
+  "brand": "default",
+  "display_name": "Dellivery partner brand",
+  "default_language": "en",
+  "support_label": "brand app or customer care",
+  "support_url": null,
+  "notes": "Fallback policy for any brand without its own file. Uses English when the NDR has no preferred_language."
+}

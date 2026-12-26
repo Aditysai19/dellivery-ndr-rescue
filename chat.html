@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Delivery help chat — Dellivery NDR Rescue</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="chat-body">
+  <header class="chat-header">
+    <div class="chat-brand">
+      <div class="chat-mark" aria-hidden="true">D</div>
+      <div>
+        <div class="chat-title">Dellivery delivery help</div>
+        <div class="chat-note" id="chat-note">Connecting…</div>
+      </div>
+    </div>
+    <a class="chat-home-link" href="/ops">Ops console</a>
+  </header>
+
+  <main class="chat-shell" id="chat-app">
+    <div class="chat-messages" id="chat-messages" aria-live="polite" aria-label="Chat messages">
+      <div class="chat-empty">Loading your conversation…</div>
+    </div>
+    <form class="chat-composer" id="chat-composer" autocomplete="off">
+      <label class="sr-only" for="chat-input">Type your message</label>
+      <textarea id="chat-input" name="message" rows="1" maxlength="4000" placeholder="Type your message…" disabled></textarea>
+      <button class="btn btn-primary" id="chat-send" type="submit" disabled>Send</button>
+    </form>
+    <div class="chat-foot">Only replies for your delivery issue. No refunds or discounts are promised in chat.</div>
+    <noscript><p class="chat-empty">This chat needs JavaScript enabled.</p></noscript>
+  </main>
+
+  <script src="/static/common.js"></script>
+  <script src="/static/chat.js"></script>
+</body>
+</html>

@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Ops console — Dellivery NDR Rescue</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="ops-body">
+  <header class="ops-header">
+    <div class="ops-brand">
+      <div class="ops-mark" aria-hidden="true">D</div>
+      <div>Dellivery NDR Rescue <span>Ops console</span></div>
+    </div>
+    <nav class="top-nav" aria-label="Console sections">
+      <button class="nav-btn active" type="button" data-section="inbox">Inbox</button>
+      <button class="nav-btn" type="button" data-section="timeline">Timeline</button>
+    </nav>
+    <div class="ops-user-box">
+      <span class="ops-user-name" id="ops-user">…</span>
+      <form method="post" action="/ops/logout">
+        <button class="btn btn-ghost btn-small" type="submit">Sign out</button>
+      </form>
+    </div>
+  </header>
+
+  <main class="ops-main">
+    <section id="section-inbox">
+      <section class="metrics-band" aria-label="Pilot metrics">
+        <div class="metrics-head">
+          <h2>Pilot metrics</h2>
+          <span class="muted" id="metrics-generated"></span>
+        </div>
+        <div class="metrics-cards" id="metrics-cards">
+          <div class="metric-card"><div class="metric-label">Loading</div><div class="metric-value">…</div></div>
+        </div>
+        <p class="metrics-note" id="metrics-note"></p>
+      </section>
+
+      <section class="workspace">
+        <aside class="inbox-pane" aria-label="Conversations">
+          <div class="pane-head">
+            <h2>Conversations</h2>
+            <button id="conv-refresh" class="btn btn-small" type="button">Refresh</button>
+          </div>
+          <div class="filter-tabs" id="conv-filters">
+            <button class="filter-btn active" type="button" data-filter="all">All <span class="count" data-count="all">0</span></button>
+            <button class="filter-btn" type="button" data-filter="active">Active <span class="count" data-count="active">0</span></button>
+            <button class="filter-btn" type="button" data-filter="handover">Handover <span class="count" data-count="handover">0</span></button>
+            <button class="filter-btn" type="button" data-filter="resolved">Resolved <span class="count" data-count="resolved">0</span></button>
+            <button class="filter-btn" type="button" data-filter="opted_out">Opted out <span class="count" data-count="opted_out">0</span></button>
+          </div>
+          <form id="conv-search-form" class="search-row" autocomplete="off">
+            <label class="sr-only" for="conv-search">Search conversations</label>
+            <input id="conv-search" type="search" placeholder="Search AWB, name or phone">
+            <button class="btn btn-small" type="submit">Search</button>
+          </form>
+          <form id="start-chat-form" class="search-row start-chat-row" autocomplete="off">
+            <label class="sr-only" for="start-chat-awb">Start chat by AWB</label>
+            <input id="start-chat-awb" type="text" placeholder="Start chat: enter AWB">
+            <button class="btn btn-small" type="submit">Start</button>
+          </form>
+          <div id="conv-count" class="pane-caption">Loading conversations…</div>
+          <div id="conv-list" class="conv-list"></div>
+        </aside>
+
+        <section id="detail-panel" class="detail-pane" aria-live="polite">
+          <div class="detail-empty">Select a conversation to view the transcript, jobs and timeline.</div>
+        </section>
+      </section>
+    </section>
+
+    <section id="section-timeline" hidden>
+      <div class="timeline-view">
+        <h2>Shipment timeline</h2>
+        <p>Search any AWB to see its redacted audit trail. Leave empty and submit to see recent activity across shipments.</p>
+        <form id="timeline-form" class="timeline-form" autocomplete="off">
+          <label class="sr-only" for="timeline-awb">AWB</label>
+          <input id="timeline-awb" type="search" placeholder="Enter AWB, e.g. DLV2607100001">
+          <button class="btn btn-primary" type="submit">Show timeline</button>
+        </form>
+        <div id="timeline-caption" class="pane-caption"></div>
+        <div id="timeline-results" class="timeline-list timeline-wide"></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="/static/common.js"></script>
+  <script src="/static/ops.js"></script>
+</body>
+</html>

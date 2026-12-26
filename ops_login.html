@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Ops sign in — Dellivery NDR Rescue</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="login-body">
+  <main class="login-wrap">
+    <div class="login-brand">
+      <h1>Dellivery NDR Rescue</h1>
+      <p>Operations console</p>
+    </div>
+    <form class="login-card" method="post" action="/ops/login" autocomplete="on">
+      <!--LOGIN_ERROR-->
+      <label class="form-field" for="ops-username">
+        <span>Username</span>
+        <input id="ops-username" name="username" type="text" autocomplete="username" required autofocus>
+      </label>
+      <label class="form-field" for="ops-password">
+        <span>Password</span>
+        <input id="ops-password" name="password" type="password" autocomplete="current-password" required>
+      </label>
+      <button class="btn btn-primary login-submit" type="submit">Sign in</button>
+    </form>
+    <p class="login-foot">Authorised operators only. Sessions are signed and expire automatically.</p>
+  </main>
+</body>
+</html>

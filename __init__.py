@@ -1,21 +1,27 @@
-"""Offline evaluation harness for Dellivery NDR Rescue (Part 4 / M5).
+"""TMS (transport management system) client package."""
 
-Modules:
-  * ``eval.corpus``  - deterministic, reconstructed 300-conversation corpus;
-  * ``eval.harness`` - runs cases through the real FastAPI eval hooks with
-                       FakeTMS + RulesExtractor and scores the results;
-  * ``eval.run_eval`` - CLI that writes the JSON + markdown reports.
-"""
-
-from eval.corpus import EvalCase, build_corpus, load_corpus, save_corpus
-from eval.harness import EVAL_NOW, render_markdown, run_eval
+from .client import TmsClient
+from .errors import (
+    TmsAuthError,
+    TmsError,
+    TmsNotFoundError,
+    TmsProtocolError,
+    TmsRateLimited,
+    TmsServerError,
+    TmsTransportError,
+    TmsValidationError,
+)
+from .ratelimit import KeyedRateLimiter
 
 __all__ = [
-    "EVAL_NOW",
-    "EvalCase",
-    "build_corpus",
-    "load_corpus",
-    "render_markdown",
-    "run_eval",
-    "save_corpus",
+    "TmsClient",
+    "KeyedRateLimiter",
+    "TmsError",
+    "TmsTransportError",
+    "TmsServerError",
+    "TmsRateLimited",
+    "TmsValidationError",
+    "TmsNotFoundError",
+    "TmsAuthError",
+    "TmsProtocolError",
 ]
