@@ -12,8 +12,6 @@ services:
     region: singapore
     dockerfilePath: ./Dockerfile
     healthCheckPath: /health
-    # Render injects PORT; the Dockerfile CMD uses the same uvicorn command for local runs.
-    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
     autoDeploy: true
     envVars:
       - key: APP_ENV
