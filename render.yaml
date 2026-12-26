@@ -41,6 +41,6 @@ services:
       - key: BACKGROUND_WORKER_ENABLED
         value: "true"
       - key: TMS_POLL_ENABLED
-        value: "true"
+        value: "false"
       - key: AUTO_START_CONVERSATIONS
-        value: "true"
+        value: "false"
