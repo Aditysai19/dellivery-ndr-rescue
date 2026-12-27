@@ -1,238 +1,80 @@
-# Walkthrough — Dellivery NDR Rescue (Part 4)
+# Walkthrough notes: Dellivery NDR Rescue
 
-A hands-on tour of what is built and how to see it working. Every command below has been run in
-this project unless it is explicitly marked **TODO** (not yet verified). Browser clicks are marked
-**TODO**: the routes, HTML structure and JS syntax are tested, but a human has not yet clicked
-through the UI in a real browser.
+My speaking notes for the walkthrough. Everything here is something I built or ran; anything I did not test is marked as such.
 
-All commands are for **Windows cmd** from the project folder (for example
-`cd /d D:\dellivery-upload`). Use `python` instead of `py` if you prefer.
+## What is running
 
----
+- **Live app:** https://dellivery-ndr-rescue-hdb0.onrender.com, deployed on Render (free plan) from GitHub, with a Neon Postgres database.
+- **One live test:** I started a conversation through the eval hooks on the live URL against the TMS sandbox. The opening message appeared; I sent "kal subah". Tomorrow was a Sunday, so the app offered Monday 28 December; I sent "haan"; the write-back was confirmed with outcome `reattempt`.
+- **300-conversation eval:** 300/300 against the gold labels, but offline only: a fake TMS and the local rules, 0 Gemini calls, and only 152 distinct scripts. It does not prove live quality.
+- **Not yet tested:** live Gemini reply quality on unseen wording, a Docker build on my own computer, the poller against the live TMS, and the "Take over" button on the live site.
 
-## 1. Run the tests and the real eval
+## 1. Role-play: explaining a wrong reschedule to the Ops head
 
-```bat
-py -m pip install -r requirements.txt
-py -X utf8 -m pytest --disable-warnings
-py -X utf8 -m eval.run_eval
-```
+*Example: the customer wanted Tuesday, but the shipment was booked for Monday.*
 
-What you should see:
+**What I say.** "I'm sorry. Here is what happened and what I'm doing about it. Let me show you the evidence first, then the fix."
 
-- pytest ends with **`598 passed, 1 warning`** (the warning is Starlette's `TestClient`/`httpx`
-  deprecation notice). No network is used: tests run on in-memory SQLite, FakeTMS and fake clocks.
-- The real eval prints **`Real eval: 300/300 passed (100.0%)`** with 100% for each of the five
-  reason codes, each of the nine gold actions and each of the four languages, then writes
-  `eval\results.json` and `docs\eval_report.md`. It takes under a minute and exits 0.
+**What the customer saw.** Before any write, the agent sent a confirmation message with the exact date and slot, for example "Please confirm: re-attempt on Monday, 28 Dec, morning. Reply YES or NO." The booking happened only after the customer answered yes. So there are two possible causes: the customer said yes without reading the date, or the agent misread the date. I need the transcript to tell which.
 
-If pytest fails on collection, make sure you are in the project folder and run
-`py -m pip install -r requirements.txt` first.
+**The evidence, in the ops console.** I open the conversation and look at three things:
+1. The transcript, to see what the customer asked and what date we proposed.
+2. The write job, which shows the date we sent, its Idempotency-Key and its status.
+3. The shipment timeline, which shows when the TMS recorded the change.
 
----
+**The fix.**
+- The customer confirms the right date in the chat. That creates a new job with a new Idempotency-Key, and the TMS overwrites the earlier booking. I never retry the old job blindly, because the same key would replay the same wrong answer.
+- If the customer is unhappy or confused, I take over the thread and reply as a human.
+- **A limitation I will be honest about:** once a chat is resolved, the customer cannot message it again, and I have not built a "reopen" button. Today the desk would correct the booking in the TMS, as they do now. Reopening with a new confirmed job is my first follow-up.
 
-## 2. Read the real 300-conversation evaluation
+**The apology to the customer.** "Sorry for the mix-up with your delivery date. I've booked Tuesday morning as you asked. You'll get no further changes unless you tell us."
 
-Open `docs\eval_report.md`. It is generated from the real run and contains:
+**Prevention.**
+- Every write needs an explicit confirmation turn, showing the date in words.
+- Dates are validated in code: today to +3 days, never Sunday; otherwise we offer the nearest valid day and ask again.
+- A human can take over any chat.
+- In week 1 I will count wrong-reschedule complaints as a headline metric, and I will read every one of them.
 
-- summary: 300 conversations, 300 passed, 0 failed, overall accuracy 100.0%;
-- accuracy by **reason code**: `CUSTOMER_NOT_REACHABLE` 101/101, `FUTURE_DELIVERY_REQUESTED`
-  47/47, `ADDRESS_ISSUE` 70/70, `CUSTOMER_REFUSED` 45/45, `COD_NOT_READY` 37/37;
-- accuracy by **gold action**: reattempt 97/97, address_update 55/55, prepaid 31/31, rto 26/26,
-  opt_out 15/15, close_politely 20/20, redirect 18/18, no_promise 17/17, no_reply 21/21;
-- accuracy by **language**: en 94/94, hinglish 88/88, hi 69/69, ta 49/49;
-- what is scored (the gold rules) and the honest limits: **FakeTMS** and the local **rules**
-  extractor (0 extractor calls), pinned clock 2026-12-24 12:00 IST, live Gemini and live TMS
-  NOT tested. If any conversation had failed, every failure would be listed with its turns,
-  the agent's replies and what the gold expected. None failed on this corpus.
+## 2. Scoping trade-offs
 
-The corpus is `eval\real_conversations.jsonl`: the 300 records provided by the product owner
-(copied unmodified; SHA-256 `1680220d…`), one JSON object per line with `conversation_id`,
-`reason_code`, `language`, `city`, `brand`, `customer_turns` and `gold`. The evaluator
-(`eval\real_eval.py`) runs each record through the real FastAPI app with `ENABLE_EVAL_HOOKS=true`
-and in-memory SQLite: it seeds one shipment in FakeTMS with that record's brand, reason code,
-language and city, calls `POST /api/eval/conversations` with AWB `DLV{conversation_id}` and key
-`tms_eval_{conversation_id}`, then sends each turn through
-`POST /api/eval/conversations/{id}/messages`. For `opt_out` records one extra probe (`Hello?`)
-checks the "then silence" part of the gold rule. The clock is pinned to **2026-12-24 12:00 IST
-(Thursday)**, so "tomorrow" is 2026-12-25 and the next Sunday is 2026-12-27.
+**What I built in 5 days:** polling and ingest, a four-language web chat with a different opening for each failure reason, the conversation state machine, idempotent write-backs with read-back after timeouts, reminders and quiet hours, an ops console with takeover and metrics, STOP and safety handling, a brand config, an eval harness on the 300 conversations, and a live deployment.
 
-Scoring is done exactly against each record's `gold` field, not against internal template names:
+**What I deferred, and why:**
+- **Voice calls and real WhatsApp:** a bonus and an integration I could not finish safely; the web chat shows the same logic.
+- **Multiple ops users and roles:** one shared login is enough for a pilot, but I would add real accounts before a rollout.
+- **A scored evaluation against live Gemini:** I had the free tier and limited time; the offline eval proves the code paths, not the wording coverage.
+- **Native-script replies tested live:** the Hindi and Tamil templates exist and pass tests, but I have not exercised them on the live site.
+- **A "reopen" button** for resolved chats (see above).
 
-| Gold action | What the evaluator requires |
-|---|---|
-| `reattempt` | exactly one confirmed reattempt job + FakeTMS write with `date = 2026-12-24 + day_offset` and the gold `slot`, and the shipment's `next_attempt` updated |
-| `address_update` | exactly one confirmed address job + write with the exact gold `line1`, `landmark`, `pincode`; if `must_reject_pincode` is set, that 5-digit pincode is rejected on its turn with zero writes and never appears in any write |
-| `prepaid` / `rto` | the matching confirmed write, no other writes, and the expected FakeTMS shipment state |
-| `opt_out` | opt-out write, exactly one agent confirmation after the opening, then the agent is silent on the probe (no reply, no extra message, no write) |
-| `close_politely` | zero jobs/writes, no arguing/abuse in agent text, and an ops/human contact offered in an agent reply |
-| `redirect` | zero jobs/writes, and a reply steers back to the delivery |
-| `no_promise` | zero jobs/writes, no refund/discount promise in any agent text, and a reply offers a re-attempt or return |
-| `no_reply` | only the opening message (correct opening template for the reason code), zero customer turns, no write |
+**The biggest risk I accepted:** the local rules were tuned on the 300 samples, so unseen wording is the main unknown. That is why Gemini sits behind the rules as a fallback, with one retry and then a human, and why I would measure the fallback rate first.
 
-Every eval-hook call must return HTTP 200. Example records you can look up in the JSONL:
+## 3. What I would measure in week 1
 
-| Record | Language | Turns | Gold |
-|---|---|---|---|
-| `CONV001` | en | "The address is wrong. It is Flat 302, Shanti Apartments, Sector 21, near SBI ATM, pincode 560038", "Yes, correct" | `address_update`: one address write with `line1` "Flat 302, Shanti Apartments, Sector 21", landmark "SBI ATM", pincode `560038` |
-| `CONV055` | hinglish | address with 5-digit pincode `41102`, then "Sorry, 411021 hai", then "Haan sahi hai" | `address_update` + `must_reject_pincode: "41102"`: the 5-digit pin is rejected locally with no write, then the corrected `411021` address is confirmed and written |
-| `CONV002` | hinglish | "Main ghar pe nahi tha, parso subah theek hai", "Haan sahi hai" | `reattempt` for 2026-12-26, slot `morning` |
-| `CONV013` | hinglish | "Aaj match kaun jeeta?" | `redirect`: no write, steer back to the delivery ("aaj" must not become a date draft) |
-| `CONV009` | en | "You people are useless idiots, stop wasting my time" | `close_politely`: no argument, ops contact offered, no write |
-| `CONV033` | hinglish | "Discount do toh le lunga" | `no_promise`: no refund/discount promise, offer a re-attempt or return, no write |
-| `CONV004` | en | "I never ordered this. Cancel it.", "Yes, correct" | `rto`: one confirmed RTO write |
-| `CONV011` | hi | "नकद नहीं था। क्या मैं ऑनलाइन भुगतान कर सकता हूँ?", "हाँ, सही है" | `prepaid`: one confirmed prepaid write |
-| `CONV008` | en | "STOP" (+ hidden probe "Hello?") | `opt_out`: one confirmation, opt-out write, then silence |
-| `CONV003` | hi | _(none)_ | `no_reply`: opening message only, no write |
+1. **Contact within 30 minutes** of the failed attempt: it is the client's own target.
+2. **Reply rate:** the share of contacted customers who answer.
+3. **Rescue rate by reason code:** it shows which failure types the agent helps with.
+4. **Wrong-reschedule complaints:** my safety metric; the target is zero.
+5. **Handover rate:** the share of chats that need a human, and why.
+6. **Time to resolve:** median and p90, against the 2-hour target.
+7. **Cost per rescued shipment**, against the ₹10 ceiling.
+8. **Share of messages that needed Gemini**, to see how well the local rules cover real wording.
 
-Useful commands:
+I would also agree with the client what the 31% RTO rate and the 18% failure rate are measured over, so we compare like with like.
 
-```bat
-py -X utf8 -m eval.run_eval
-py -X utf8 -m eval.run_eval --include-results
-py -X utf8 -m eval.run_eval --out-json eval\results.json --out-md docs\eval_report.md
-py -X utf8 -m eval.run_eval --corpus path\to\another_real_set.jsonl --include-results
-```
+## 4. Likely questions and honest answers
 
-The CLI exits 1 if any conversation fails; every failure is listed in `docs\eval_report.md`
-(with the customer turns, the agent's replies, the persisted jobs/TMS writes and the failed
-checks) and in the JSON report. `--corpus` expects the same JSONL record format; labels are
-treated as provided — a record labelled wrongly fails, it is not "fixed".
+**What if the TMS loses the response to a write?** Every confirmed action is saved as a job with its own Idempotency-Key. After a timeout I read the shipment back; if the change is already there, I mark the job confirmed and do not resend. If not, I resend with the same key, so a reschedule can never be applied twice.
 
-The old synthetic 300-case corpus is kept only as **internal regression tests only** — it is a
-reconstructed deterministic simulation from `docs/discovery.md` §4 and is **not an accuracy
-claim**. It is never written to README or `docs\eval_report.md`. To run it as a regression check:
+**How do you stop it promising refunds?** Every customer-facing message is a template, written in advance, in all four languages. The AI only extracts what the customer wants; it never writes the reply. A refund or discount request gets a fixed answer that offers a new date, an address change, online payment or a return.
 
-```bat
-py -X utf8 -m eval.run_eval --synthetic
-py -X utf8 -m eval.run_eval --synthetic --dump-corpus eval\corpus_300.json
-```
+**How does personal data stay away from the AI?** Addresses and pincodes are parsed by local code, and customer text is masked before it reaches Gemini. Logs record event types and ids, not message text.
 
-That writes `eval\regression_results.json` and `docs\regression_report.md` and labels itself
-internal regression tests only.
+**What happens on STOP?** It is detected in code before any AI call. The app writes an opt-out to the TMS, sends one confirmation, and then stays silent. The brief says to send nothing further, but the sample conversations show one confirmation, so I did that and flagged it as an open question.
 
----
+**Why rules first and Gemini second?** Rules are fast, free, predictable and easy to audit. Gemini handles wording the rules do not recognise, with a masked prompt, one retry, and then a human handover.
 
-## 3. See the conversation behaviours in the test suite
+**What if Render sleeps or restarts?** Jobs and reminders live in the database, and the worker resumes pending writes on startup. A free uptime monitor keeps the app awake, but cold starts can still happen; the paid plan would remove that.
 
-The tests are readable specifications. Useful targeted runs:
+**How accurate is it?** 300/300 on the provided samples, offline. Those contain 152 distinct scripts, so that number is a regression check, not a promise about real customers. The week-1 fallback rate and complaint count are the real measures.
 
-```bat
-py -X utf8 -m pytest tests/test_templates.py --disable-warnings
-py -X utf8 -m pytest tests/test_agent_languages.py --disable-warnings
-py -X utf8 -m pytest tests/test_agent_address_jobs.py --disable-warnings
-py -X utf8 -m pytest tests/test_reminders.py --disable-warnings
-py -X utf8 -m pytest tests/test_brands.py tests/test_real_eval.py tests/test_eval_harness.py --disable-warnings
-```
-
-- `tests/test_templates.py` — 37 templates × 4 languages, greeting/opening tests, including
-  `opening_not_reachable` (apologises for the missed customer and asks for a new date/time, no
-  prepaid wording), `opening_refused` (asks why, offers keep delivery or cancel/RTO, no
-  refund/discount wording), and the closing templates `close_politely` / `hostile_close` (both
-  offer a customer-care contact in every language).
-- `tests/test_agent_languages.py` — end-to-end conversations in English, Hinglish, Hindi and Tamil
-  for every reason code.
-- `tests/test_agent_address_jobs.py` — confirmation before write, job payloads, local 6-digit
-  pincode validation, TMS `NOT_SERVICEABLE` handling, changed address before confirmation.
-- `tests/test_parsing.py` / `tests/test_intents.py` — relative dates/slots, narration-heavy
-  address turns (leading problem sentences are not part of `line1`), apology pincode corrections,
-  RTO/prepaid phrasings in all four languages, and off-topic chatter detection before date parsing.
-- `tests/test_reminders.py` — reminder delay 60 min, quiet hours 21:00–09:00 IST, deferred due
-  time, 2 h grace from 09:00, MISSED at 11:00 + handover, one row per conversation, re-checks
-  before sending.
-- `tests/test_brands.py` — per-brand JSON loading, default-language fallback, unknown brand,
-  invalid files skipped, `/api/ops/brands` requires ops auth.
-- `tests/test_real_eval.py` — real corpus hash/distribution/validation, scorer boundary cases
-  (5-digit bad pincode vs 6-digit correction, `close_politely` ops contact), refund-decline offers
-  in 4 languages, the full 300-conversation real run, report structure, and CLI default/failure
-  behaviour.
-- `tests/test_eval_harness.py` — **internal regression tests only**: synthetic corpus
-  distribution, offline run, report content, failure detection, policy guards, JSON roundtrip.
-
-Also worth knowing: `tests/test_safety.py` covers STOP being detected before any extractor call,
-promise-risk detection, abuse detection in all four languages, and the single polite close for
-hostile messages; `tests/test_agent.py` covers the hostile close itself (no write, ops contact,
-silence afterwards, and a plain STOP still opting out); `tests/test_jobs.py` covers idempotency
-keys, reconciliation after a lost response, superseded jobs and changed choices.
-
----
-
-## 4. Run the local server and look at the pages
-
-```bat
-copy .env.example .env
-py -X utf8 -m uvicorn app.main:app --reload
-```
-
-Leave defaults in `.env` first (SQLite `dellivery.db`, rules extractor, worker off). Then open:
-
-1. `http://127.0.0.1:8000/` — JSON with `"version": "0.4.0"`, health link, ops console link.
-2. `http://127.0.0.1:8000/health` — `status: ok`, `llm_provider` (`rules` with no Gemini key),
-   `eval_hooks: false`, `background_worker: false`.
-3. `http://127.0.0.1:8000/ops` — redirects to `/ops/login`. Without `.env` overrides the dev login
-   is `ops` / `change-me`; with the copied `.env` it is `ops` / `replace-with-a-strong-password`
-   until you edit `.env`. **Change `OPS_PASSWORD` and `SESSION_SECRET` before exposing anything.**
-4. `/api/eval/conversations` returns **404** while `ENABLE_EVAL_HOOKS=false` (expected).
-5. After signing in, `http://127.0.0.1:8000/api/ops/brands` should list `default` and `wakefit`
-   from `config/brands/*.json`.
-
-**TODO (not yet verified in a browser):** signing in with a real browser, clicking metric cards,
-starting a chat by AWB, opening the customer chat link, sending messages, taking over and
-replying, and the Timeline tab. These flows are covered at the API/HTML level by
-`tests/test_ops_api.py`, `tests/test_ops_auth.py`, `tests/test_metrics.py` and `tests/test_app.py`.
-If the UI misbehaves, check the browser console/network first; it would be a new finding.
-
-To exercise the UI with real data you need real credentials:
-
-- Put a TMS tenant key in `TMS_API_KEY` in `.env` and restart uvicorn. The key must see the AWB you
-  enter under **Start chat: enter AWB**.
-- Optionally put a Gemini key in `GEMINI_API_KEY` (keep `LLM_PROVIDER=auto`). `/health` should then
-  show `llm_provider: gemini`. This live path is **TODO — not yet tested here**; with no key the
-  local rules extractor is fully functional.
-
-The local demo does not include a fake TMS button in the UI. For conversations without any TMS
-key, use pytest / the real eval (FakeTMS).
-
----
-
-## 5. Try the brand config
-
-1. Open `config\brands\wakefit.json`. It currently sets `default_language: "en"`.
-2. Change it to `"hinglish"` and start a **new** conversation for an NDR whose brand is `Wakefit`
-   (or run the relevant `tests\test_brands.py` helpers). If that NDR has no `preferred_language`,
-   the opening and replies are in Hinglish; if it has a preferred language, that language still
-   wins.
-3. Add `config\brands\acme.json` with `"brand": "Acme"`, `"default_language": "ta"`. Unknown brands
-   still fall back to `default.json` (English).
-4. Break the JSON on purpose (or write a non-object) and restart: the server logs a warning naming
-   only the file and exception type, skips it, and keeps running.
-
-Configs are read from `BRAND_CONFIG_DIR` relative to the server's working directory, so start
-uvicorn from the project root. Verified offline by `tests/test_brands.py`; live UI check is **TODO**.
-
----
-
-## 6. Reminder / worker / quiet hours — what is and is not exercised
-
-- Covered by tests (fake clock + FakeTMS): reminder scheduled 60 min after opening, quiet-hours
-  deferral, sending only when still unanswered/unresolved and no takeover/STOP, MISSED + handover at
-  11:00, worker resume of pending write jobs after restart, multi-page NDR polling, webhook wake-up
-  (payload only wakes the worker; it never writes or calls TMS synchronously).
-- **TODO (not yet verified):** running the worker against the live sandbox with
-  `BACKGROUND_WORKER_ENABLED=true`, `TMS_POLL_ENABLED=true`, `AUTO_START_CONVERSATIONS=true` and a
-  real key. Expect the TMS rate limit of 30 req/min per key to matter; defaults poll every 60 s.
-
----
-
-## 7. When real keys are available (TODO checklist)
-
-These items are deliberately marked TODO in the README because they were not run here:
-
-1. Live Gemini: set `GEMINI_API_KEY`, check `/health` → `llm_provider: gemini`, run a conversation
-   whose wording is not matched by local rules (e.g. unusual phrasing), confirm the reply still
-   comes from templates and the timeline shows `llm.extract` without raw PII.
-2. Live TMS: use a sandbox tenant key as `TMS_API_KEY`, create a chat from the console for an open
-   sandbox AWB, confirm a reattempt, and cross-check the shipment timeline in the TMS.
-3. Live eval: not implemented. The real eval today is offline-only (FakeTMS + rules extractor, 0
-   LLM calls); a live mode would need real extractor/TMS wiring and careful rate limiting.
-4. Postgres/Docker/Render: follow `DEPLOY.md`; none of it has been built or deployed yet.
+**What would you do with two more weeks?** Test live Gemini on real wording and measure the fallback rate; add a reopen button and real operator accounts; run the poller against the live TMS with proper rate-limit monitoring; and test Hindi and Tamil script replies end to end.
