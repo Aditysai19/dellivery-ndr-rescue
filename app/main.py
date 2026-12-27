@@ -260,7 +260,15 @@ def create_app(
                 status_code=500, detail="Internal error while handling the message"
             )
         db.refresh(conv)
-        return _reply_payload(conv.id, conv, reply)
+        # Build messages list for API response
+        if reply.silent:
+            messages = []
+        else:
+            messages = [{"text": reply.text}]
+        # Add messages to the payload alongside existing fields
+        payload = _reply_payload(conv.id, conv, reply)
+        payload["messages"] = messages
+        return payload
 
     # ------------------------------------------------------------------ basics
     @app.get("/")
@@ -360,6 +368,7 @@ def create_app(
             app.state.worker.wake()
         return {
             "conversation_id": conv.id,
+            "messages": [{"text": first.body if first is not None else ""}],
             "ndr_id": conv.ndr_id,
             "awb": conv.awb,
             "status": conv.status,
