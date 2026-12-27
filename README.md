@@ -127,13 +127,20 @@ docs/       discovery note, TMS API notes, eval report, walkthrough
 - Username: admin  Password: admin
 (Demo credentials for reviewers only. The console only shows sandbox data.)
 
-## AI usage log
+**Tools**
+- DeepSeek (V4.1 Flash, through a coding agent) wrote most of the code, one part at a time, with pytest tests.
+- Claude helped me plan the scope, write the prompts, review results and deploy.
+- Gemini (gemini-3.5-flash-lite) is part of the product: it is called only when the local rules cannot parse a message, returns JSON only, and never writes a reply.
 
-- Code generation and debugging: DeepSeek (via a coding agent), written in small steps and tested with pytest.
-- Planning, review of the generated code, prompts and deployment help: Claude.
-- In the product: Gemini (gemini-3.5-flash-lite) is called only when the local rules cannot parse a message; it returns JSON only and never writes a reply.
-- I read and ran the generated code, checked its claims against the sample data (one wrong early eval was found and replaced), and fixed bugs found along the way.
-  
+**What I did myself**
+- Set the scope, the order of work and the architecture choices: code-owned state machine and templates, rules first with Gemini as fallback, polling instead of relying on the webhook, polling switched off in the live deployment.
+- Wrote and ran the build prompts in four parts, and installed, tested and ran every part on my machine (598 tests).
+- Replaced an early self-made evaluation with the provided 300 conversations, so the accuracy numbers come from the real gold labels, and I report their limits (offline, 152 distinct scripts).
+- Tested the app by hand: Sunday and out-of-range dates, wrong pincodes, STOP, refund requests, off-topic and abusive messages, human takeover, and found that the opening message was wrong for the "customer not reachable" case.
+- Created the GitHub repo, the Neon database and the Render service, fixed the deployment errors (Docker start command, repository folder structure), set the environment variables and the uptime monitor.
+- Tested the live eval hooks against the TMS sandbox, found that replies did not match the required `messages` format, and got it fixed and re-tested on the live site.
+- Cut scope on purpose: no voice call, no real WhatsApp, one shared ops login.
+
 ## Known limitations
 
 - One shared ops login; no roles or per-operator audit beyond the name stored on takeover.
