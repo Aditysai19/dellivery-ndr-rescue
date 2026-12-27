@@ -1,55 +1,78 @@
-Dellivery NDR Rescue
+# Discovery: Dellivery NDR Rescue
 
-Information comes from both the client document and initial call. All further information is either an assumption or question.
+Sources: the client brief and the kick-off call transcript. Anything not in them is listed as an assumption or open question.
 
-Problem and users
+## 1. Problem and users
 
-Around 18% of cash on delivery (COD) orders do not successfully complete initial deliveries (NDR). A 40-strong NDR team calls customers based on a list – and typically does so after the delivery courier has returned the item for re-delivery. Brands are also exiting due to RTO rates.
+About 18% of cash-on-delivery (COD) orders fail the first delivery attempt (an NDR). A 40-person NDR desk phones customers from a spreadsheet and reaches about 35% of them, usually after the courier has already marked the parcel for return. Each return (RTO) costs the brand ₹150 to ₹200, and brands are leaving over RTO rates.
 
-User requirements
-Ops head
-View and take control of all chats. Know how many orders have been successfully ‘rescued’ and the associated cost per order.
-NDR team
-Access a chat. Professionally manage aggressive customers. After one prompt, pass to NDR team.
-COD customer
-Receive a response (in English, Hinglish, Hindi or Tamil) at convenient times.
-TMS engineer
-Avoid duplicate re-deliveries. Respect 30 re-delivery requests per minute. Ensure idempotent writes.
-Legal
+| User | What they need |
+|---|---|
+| Ops head | See every conversation, take over any of them, know the rescued count and the cost per rescued shipment |
+| NDR desk agents | One place to jump into a chat; abusive customers handled politely; one reminder only, then a handover to the desk |
+| COD customer | A reply in their own language (English, Hinglish, Hindi or Tamil), at a time that suits them |
+| TMS engineer | No double-booked re-attempts; the 30 requests per minute limit respected; idempotent writes |
+| Legal | No phone numbers or addresses in third-party AI logs; STOP honoured |
 
-No customer phone or address details stored by external AIs. STOP recognised.
-Current process
-1. Initial delivery fails and a TMS NDR (with reason) is created.
-2. Customers are called by the NDR team using a list.
-3. Team manually updates TMS (to re-deliver and/or amend address) and/or sets off an RTO.
-4. Courier makes further delivery attempt(s) or returns item to seller.
-Success criteria
+## 2. Today's process
 
-As specified in the client document:
-Reduce RTO rate to <24% from 31%. Achieve >70% re-delivery success. Achieve median time to resolution < 2 hours. Contact customer within 30 minutes of initial failed delivery. AI cost per rescued order < = ₹10 (from call).
-Separately, around 18% of initial deliveries fail. As mentioned, the client does not specify over what period the 31% RTO rate is analysed – see questions.
-Later we will agree on the following definitions:
+1. The first attempt fails and the TMS raises an NDR with a reason code.
+2. The desk calls the customer from a spreadsheet.
+3. The desk updates the TMS by hand (reschedule, address) or marks RTO.
+4. The courier re-attempts, or the parcel goes back to the seller.
 
-Rescued – a successful TMS write (re-delivery arranged, address amended and/or pre-paid link provided).
-Resolved – either rescued or RTO/opt out/amicable closure – confirmed in our system.
-Time to resolve – from first seeing an NDR to successful TMS write.
-Contact time – from first seeing an NDR. Previous NDRs cannot be made to comply with 30 minute contact time.
-Cost – number of tokens used, charged at Gemini rates. On the free plan cost is zero.
-Scope and out of scope
-Within 5 days we will:
-Poll TMS for NDRs (webhook to prompt poll). Provide a 4-language web chat with appropriate introductory message for each NDR reason. Allow re-scheduling, address amendment (with pin-check), landmark, pre-paid and RTO – plus STOP. Perform TMS write-backs using idempotency keys. Provide a time-line per order and an operations interface to take control and view statistics. Send one prompt after 60 mins and pass to NDR team.
-Outside scope:
-Actual WhatsApp and/or Twilio. Phone. More than one operator (one log-in for all). Live testing against both Gemini and TMS. Providing refunds or offers – these are never provided by NDR operators.
-Risks and solutions
-Risk Solution
-TMS webhook does not receive events Poll NDRs list (webhook simply prompts this) and de-duplicate by NDR id.
-TMS does not receive/loses response to successful TMS write All successful operations are saved as jobs with unique Idempotency Keys. After a set time-out we re-query the relevant order and re-send. Same key is used on re-sending.
-Incorrect re-schedule No automatic writes unless customer confirms. Dates checked (between today and +3 days – no Sundays). Operators can intervene.
-Customer details passed to 3rd party AIs Addresses analysed by local code. AI does not see customer details. No customer information is stored in AI logs.
-Opt-out not recognised STOP recognised before any AI interaction. One confirmation followed by no further action.
-Free server goes to sleep A free server pings /health every 5 minutes.
-Text eludes local checks AI is used as back-up with one re-check and then passing to a person. To be tested during the pilot.
-Questions for client
-What period(s) are used to calculate both the 31% RTO and 18% initial delivery failure rates – all orders, just COD orders and specific brands? We will agree this prior to starting the pilot.
-How is re-delivery success recognised – successful second delivery or customer confirming a new delivery slot? Our assumption is that confirmation and TMS successful write indicate early success. Successful delivery is final success.
-Although the brief states that no further messages should be sent following a customer pressing STOP, sample chats show one confirmation message being sent. We do send one confirmation and then remain silent.
+## 3. Success metrics
+
+Targets, exactly as the brief states them:
+
+- RTO rate from 31% to below 24%.
+- Re-attempt success above 70%.
+- Median time to resolve under 2 hours.
+- Customer contacted within 30 minutes of the failed attempt.
+- AI cost per rescued shipment: ₹10 ceiling (from the call).
+
+The 18% first-attempt failure rate is a separate baseline. The brief does not say what the 31% is measured over (see open questions).
+
+Definitions we will report, agreed with the client later:
+
+- **Rescued:** a confirmed saving write in the TMS (re-attempt scheduled, address updated, or prepaid link sent).
+- **Resolved:** a rescued outcome, or an RTO, opt-out or polite close, confirmed in our records.
+- **Time to resolve:** NDR first seen to the final confirmed write.
+- **Contact time:** measured from when we first see the NDR. Old backlog cannot meet 30 minutes retroactively.
+- **Cost:** token usage at Gemini list price. The free tier makes the actual cost ₹0.
+
+## 4. Scope and non-scope
+
+**In scope (5 days):**
+
+- Poll the TMS for NDRs, with the webhook only as a wake-up.
+- A WhatsApp-style web chat in four languages, with an opening message for each failure reason.
+- Actions: new slot, corrected address (with pincode check), landmark, prepaid, RTO, and STOP.
+- Write-back with idempotency keys, a per-shipment timeline, and an ops console with takeover and metrics.
+- One reminder after 60 minutes, then handover to the desk.
+
+**Not in scope:**
+
+- Real WhatsApp or Twilio integration.
+- Voice calls.
+- Multiple ops users and roles (one shared login).
+- A scored evaluation against live Gemini (the live TMS sandbox was tested by hand on one conversation).
+- Refunds and discounts: never offered by the agent.
+
+## 5. Risks and mitigations
+
+| Risk | Mitigation |
+|---|---|
+| The TMS webhook drops events | Poll the open NDR list as the main source; the webhook only triggers a poll; deduplicate by NDR id |
+| The TMS fails or loses the response to a successful write | Every confirmed action is a saved job with its own Idempotency-Key; after a timeout we read the shipment before resending; the same key is reused on retry |
+| Wrong reschedule | No write without an explicit confirmation turn; dates validated locally (today to +3 days, never Sunday); a human can take over |
+| Customer phone or address reaches a third-party AI | Addresses are parsed by local code; the AI only sees masked text; logs hold no customer text |
+| Opt-out ignored | STOP is detected in code before any AI call: one confirmation, then silence |
+| Free server sleeps | A free uptime monitor calls `/health` every 5 minutes |
+| Unseen wording defeats the local rules | The AI extractor is the fallback, with one retry and then a human handover; to be measured in the pilot |
+
+## 6. Open questions for the client
+
+1. What are the 31% RTO rate and the 18% first-attempt failure rate measured over (all orders, COD only, pilot brands)? We will agree the denominator before the pilot.
+2. How is "re-attempt success" defined: the new delivery succeeds, or the customer confirms the new slot? Our assumption: confirmation plus a confirmed TMS write is the early signal, and delivery outcome is the final one.
+3. The brief says to send no further messages after STOP, but the sample conversations expect one confirmation. We send one confirmation and then stay silent.
