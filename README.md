@@ -121,6 +121,19 @@ tests/      598 tests with a fake TMS
 docs/       discovery note, TMS API notes, eval report, walkthrough
 ```
 
+## Test logins
+
+- Live ops console: https://dellivery-ndr-rescue-hdb0.onrender.com/ops
+- Username: admin  Password: admin
+(Demo credentials for reviewers only. The console only shows sandbox data.)
+
+## AI usage log
+
+- Code generation and debugging: DeepSeek (via a coding agent), written in small steps and tested with pytest.
+- Planning, review of the generated code, prompts and deployment help: Claude.
+- In the product: Gemini (gemini-3.5-flash-lite) is called only when the local rules cannot parse a message; it returns JSON only and never writes a reply.
+- I read and ran the generated code, checked its claims against the sample data (one wrong early eval was found and replaced), and fixed bugs found along the way.
+  
 ## Known limitations
 
 - One shared ops login; no roles or per-operator audit beyond the name stored on takeover.
