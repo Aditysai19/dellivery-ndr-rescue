@@ -260,14 +260,14 @@ def create_app(
                 status_code=500, detail="Internal error while handling the message"
             )
         db.refresh(conv)
-        # Build messages list for API response
-        if reply.silent:
-            messages = []
-        else:
-            messages = [{"text": reply.text}]
-        # Add messages to the payload alongside existing fields
+        # Build messages list for API response, derived from the same text as payload["reply"].
+        # If payload["reply"] is a non-empty string, messages[0]["text"] = payload["reply"].
+        # Otherwise messages = [] (only when the reply field is empty/silent).
         payload = _reply_payload(conv.id, conv, reply)
-        payload["messages"] = messages
+        if payload["reply"] and payload["reply"].strip():
+            payload["messages"] = [{"text": payload["reply"]}]
+        else:
+            payload["messages"] = []
         return payload
 
     # ------------------------------------------------------------------ basics
