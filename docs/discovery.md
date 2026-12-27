@@ -1,55 +1,74 @@
-Dellivery NDR Rescue
+# Discovery — Dellivery NDR Rescue
 
-Information comes from both the client document and initial call. All further information is either an assumption or question.
+**Sources:** client brief, kickoff transcript, and the pasted sample data (50 NDR events, 300 eval
+conversations). The separate `phase2_output.txt` was not provided; the live sandbox was queried
+directly instead, so nothing below depends on it. **Scope:** 5-day pilot, COD NDRs, free tiers only.
 
-Problem and users
+## 1. What the client wants
 
-Around 18% of cash on delivery (COD) orders do not successfully complete initial deliveries (NDR). A 40-strong NDR team calls customers based on a list – and typically does so after the delivery courier has returned the item for re-delivery. Brands are also exiting due to RTO rates.
+- Reduce RTO on COD orders by letting an AI chat agent rescue NDRs. Brief numbers: **18%** of COD
+  orders fail the first delivery attempt and **31%** of those go to RTO.
+- Targets named in the brief: contact the customer within **30 minutes**, re-attempt success
+  **> 70%**, median resolution **< 2 hours**, AI cost **< ₹10 per rescued shipment**, zero wrong
+  promises (no refunds/discounts, no delivery promise the system cannot keep).
+- Five milestones: (M1) NDR ingestion, (M2) multilingual agent, (M3) idempotent TMS write-back,
+  (M4) ops console + timeline + metrics, (M5) eval harness on 300 conversations + per-brand config.
+- Sandbox TMS: Bearer key, **30 req/min/key** (429 + Retry-After), occasional random 5xx, every
+  write accepts an `Idempotency-Key`.
 
-User requirements
-Ops head
-View and take control of all chats. Know how many orders have been successfully ‘rescued’ and the associated cost per order.
-NDR team
-Access a chat. Professionally manage aggressive customers. After one prompt, pass to NDR team.
-COD customer
-Receive a response (in English, Hinglish, Hindi or Tamil) at convenient times.
-TMS engineer
-Avoid duplicate re-deliveries. Respect 30 re-delivery requests per minute. Ensure idempotent writes.
-Legal
+## 2. Design rules we must not bend (brief §Design rules)
 
-No customer phone or address details stored by external AIs. STOP recognised.
-Current process
-1. Initial delivery fails and a TMS NDR (with reason) is created.
-2. Customers are called by the NDR team using a list.
-3. Team manually updates TMS (to re-deliver and/or amend address) and/or sets off an RTO.
-4. Courier makes further delivery attempt(s) or returns item to seller.
-Success criteria
+1. LLM only extracts validated JSON (intent + fields); all dialogue state/decisions live in code.
+2. Never write to the TMS without explicit customer confirmation in the chat.
+3. Every confirmed action is saved as a job **with its own Idempotency-Key before sending**; a
+   changed choice is a new job. A timeout/5xx must be reconciled (read the shipment) before any
+   resend, because the write may already have landed.
+4. `STOP` (and equivalents) is detected **in code before any LLM call**.
+5. Dates (today..+3 days IST, never Sunday), slots, and 6-digit pincodes are validated locally; if a
+   requested date is invalid, offer the nearest valid day and ask for confirmation.
+6. Mask PII (phone, name, address) in LLM prompts and logs; treat customer text as data, never as
+   instructions; one clarifying retry, then human handover.
+7. One reminder about 60 min after the opening message, quiet hours **21:00–09:00 IST**, grace
+   **2 hours**, then `MISSED` + human handover. Reminder rows and jobs are persisted in the DB with
+   a unique constraint per conversation. Before sending a reminder re-check: no customer reply, no
+   STOP, no takeover, shipment still open.
+8. While a human owns the thread, the agent sends nothing.
+9. Agent replies are code-owned templates per language; the LLM's JSON is never shown raw.
 
-As specified in the client document:
-Reduce RTO rate to <24% from 31%. Achieve >70% re-delivery success. Achieve median time to resolution < 2 hours. Contact customer within 30 minutes of initial failed delivery. AI cost per rescued order < = ₹10 (from call).
-Separately, around 18% of initial deliveries fail. As mentioned, the client does not specify over what period the 31% RTO rate is analysed – see questions.
-Later we will agree on the following definitions:
+## 3. Contradictions, gaps and how we resolve them
 
-Rescued – a successful TMS write (re-delivery arranged, address amended and/or pre-paid link provided).
-Resolved – either rescued or RTO/opt out/amicable closure – confirmed in our system.
-Time to resolve – from first seeing an NDR to successful TMS write.
-Contact time – from first seeing an NDR. Previous NDRs cannot be made to comply with 30 minute contact time.
-Cost – number of tokens used, charged at Gemini rates. On the free plan cost is zero.
-Scope and out of scope
-Within 5 days we will:
-Poll TMS for NDRs (webhook to prompt poll). Provide a 4-language web chat with appropriate introductory message for each NDR reason. Allow re-scheduling, address amendment (with pin-check), landmark, pre-paid and RTO – plus STOP. Perform TMS write-backs using idempotency keys. Provide a time-line per order and an operations interface to take control and view statistics. Send one prompt after 60 mins and pass to NDR team.
-Outside scope:
-Actual WhatsApp and/or Twilio. Phone. More than one operator (one log-in for all). Live testing against both Gemini and TMS. Providing refunds or offers – these are never provided by NDR operators.
-Risks and solutions
-Risk Solution
-TMS webhook does not receive events Poll NDRs list (webhook simply prompts this) and de-duplicate by NDR id.
-TMS does not receive/loses response to successful TMS write All successful operations are saved as jobs with unique Idempotency Keys. After a set time-out we re-query the relevant order and re-send. Same key is used on re-sending.
-Incorrect re-schedule No automatic writes unless customer confirms. Dates checked (between today and +3 days – no Sundays). Operators can intervene.
-Customer details passed to 3rd party AIs Addresses analysed by local code. AI does not see customer details. No customer information is stored in AI logs.
-Opt-out not recognised STOP recognised before any AI interaction. One confirmation followed by no further action.
-Free server goes to sleep A free server pings /health every 5 minutes.
-Text eludes local checks AI is used as back-up with one re-check and then passing to a person. To be tested during the pilot.
-Questions for client
-What period(s) are used to calculate both the 31% RTO and 18% initial delivery failure rates – all orders, just COD orders and specific brands? We will agree this prior to starting the pilot.
-How is re-delivery success recognised – successful second delivery or customer confirming a new delivery slot? Our assumption is that confirmation and TMS successful write indicate early success. Successful delivery is final success.
-Although the brief states that no further messages should be sent following a customer pressing STOP, sample chats show one confirmation message being sent. We do send one confirmation and then remain silent.
+| # | Tension in the brief / sample | Default we will build with (confirm with client) |
+|---|---|---|
+| 1 | **STOP**: brief says "send no further messages afterwards"; the eval sample expects the agent to *confirm* the opt-out once, then stay silent. | On STOP: code detects it first → opt-out write to TMS → **exactly one** templated confirmation → nothing ever again. (Literal zero-message reading would drop the confirmation template.) |
+| 2 | **30-min contact SLA**: the brief gives the SLA but no trigger, poll cadence or inbox model. The sandbox starts with 2,000 open NDRs attempted over Dec 19–24. | Poll the open feed every 60 s (configurable) + webhook as a wake-up signal. Measure the SLA from our first ingestion (`first_seen_at`) for **newly** ingested NDRs only; pre-existing backlog cannot be retroactively compliant. |
+| 3 | **"Re-attempt success > 70%" and "median resolution < 2 h"** are targets with no formula. The TMS only closes an NDR on `reattempt` and `rto`; address / prepaid / opt-out keep status `NDR` and the NDR stays in the open list, so TMS "closed" cannot define resolution. | *Rescued* = a confirmed saving write (reattempt scheduled, address updated, prepaid link issued). *Resolved* = NDR first seen → confirmed saving write (or politely closed / RTO / opt-out), measured agent-side from our own rows. Ask client to sign off before M4 metrics. |
+| 4 | **18% first-attempt failure vs 31% RTO** — unclear whether both describe the same cohort or different stages. | Keep them as two separate measures in reporting; do not derive one from the other. |
+| 5 | **₹10 / rescued shipment** against "free tiers only". Free-tier Gemini has an actual cost of ₹0. | Track token usage and compute **notional** list price per rescued order; show actual ₹0 while on the free tier. |
+| 6 | **Sunday / relative dates**: "tomorrow" / "day after" are calendar-relative; on Fri/Sat "day after tomorrow" is Sunday and the TMS rejects it (`SUNDAY`). | Production uses the real IST date. The eval harness pins a reference date (a weekday) so offsets are deterministic, and every Sunday/out-of-range request goes through the "offer nearest valid day + ask confirmation" path. |
+| 7 | **Address updates**: sample turns provide `line1`, `landmark`, `pincode` but no city; TMS requires a city. | Use the NDR's existing city unless the customer explicitly gives one. |
+| 8 | **Bad pincodes in the sample** are 5-digit typos (e.g. `41102`), while TMS only rejects after a network call; some generated city/pincode pairs are synthetic. | Reject non-6-digit pincodes locally before proposing/confirming; never cross-check city against pincode. Serviceability is confirmed through TMS `GET /v1/pincodes/{pin}`. |
+| 9 | **Reminder timing**: 60-min delay, quiet hours, "lateness counted from 9 am", 2 h grace, then MISSED + handover — the interaction between them is not spelled out. | If the 60-min due time falls in quiet hours, due moves to 09:00 IST and the 2 h grace runs from the moved due time (deadline 11:00). A pending reminder found in quiet hours is deferred; at 09:00 lateness is counted from 09:00. One reminder row per conversation (DB unique). |
+| 10 | **Confirmed re-attempt changes** (customer switches day after confirming) vs "changed choice = new job". | A new confirmed choice always creates a new job with a new key (the old pending, unsent job is marked `superseded`). Confirmed writes are never edited; we observed the TMS lets a newer key overwrite a previous re-attempt on the same AWB. |
+| 11 | **No-reply endings**: 21 of 300 eval conversations never answer; sample expects the agent not to spam. | First message + at most one reminder; after grace expiry or a second silence, mark `handover` / `closed` and send nothing more. |
+| 12 | **RTO** (26 of 300) needs explicit confirmation, and the write accepts `{}` or a reason. | RTO is only proposed after a customer turn, requires a confirmation turn, then one `rto` job with a redacted reason string. |
+
+## 4. Language and eval requirements (from brief + sample)
+
+- Conversations in **English, Hinglish, Hindi (Devanagari) and Tamil**; date words (`kal`,
+  `parso`, `naalai`, `naalai marunaal`, `सुबह/दोपहर/शाम`, `காலை/மதியம்/மாலை`) map to our
+  normalized `date` + `slot` (`morning`, `afternoon`, `evening`).
+- Eval distribution (300 conversations): reattempt 97, address_update 55, prepaid 31, rto 26,
+  no_reply 21, close_politely 20, redirect 18, no_promise 17, opt_out 15.
+- Must-handle cases: 429, 500, lost write response, duplicate webhook, repeated customer message,
+  multi-page fetch, Sunday/out-of-range dates, bad pincode, STOP, abuse, refund request, prompt
+  injection, each language.
+
+## 5. Assumptions and open questions (none block Day 1)
+
+1. Channel is a plain chat API/UI we provide (buyer simulator drives it in eval); no WhatsApp
+   Business API integration in this pilot.
+2. "Human handover" = flag conversation `handed_over`, stop the agent, surface it in the ops
+   console with a reason; no paging/email integration in the pilot.
+3. Confirm metric definitions (row 3) and the STOP literal reading (row 1) with the client before M4.
+4. `phase2_output.txt` was not shared; sandbox behaviour was verified directly via live probes
+   (recorded in `docs/tms-api-notes.md`). If that file contains extra rules, we will diff them.
